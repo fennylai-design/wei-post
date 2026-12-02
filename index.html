@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>手倒立公告圖產生器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f1ec;
+    --card: #ffffff;
+    --ink: #222222;
+    --muted: #777068;
+    --line: #e2ddd5;
+    --accent: #1d4566;
+    --accent-ink: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Noto Sans TC", -apple-system, sans-serif; font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+  }
+  header { padding: 20px 16px 8px; max-width: 1080px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  main {
+    max-width: 1080px; margin: 0 auto; padding: 8px 16px 48px;
+    display: grid; gap: 20px;
+  }
+  @media (min-width: 820px) {
+    main { grid-template-columns: 1fr 1fr; align-items: start; }
+    .preview { position: sticky; top: 16px; }
+  }
+  .preview canvas {
+    width: 100%; height: auto; display: block; border-radius: 12px;
+    background: #ccc; touch-action: none; cursor: grab;
+    box-shadow: 0 6px 24px rgba(0,0,0,.12);
+  }
+  .hint { color: var(--muted); font-size: 13px; text-align: center; margin: 8px 0 0; }
+  .form { display: grid; gap: 14px; }
+  .card {
+    background: var(--card); border-radius: 12px; padding: 14px;
+    display: grid; gap: 12px; border: 1px solid var(--line);
+  }
+  .card h2 { margin: 0; font-size: 15px; color: var(--muted); font-weight: 700; }
+  label.field { display: grid; gap: 6px; font-size: 14px; font-weight: 700; }
+  label.field small { font-weight: 400; color: var(--muted); }
+  input[type=text], textarea {
+    width: 100%; font: inherit; font-size: 16px; padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink);
+  }
+  textarea { resize: vertical; line-height: 1.6; }
+  input[type=range] { width: 100%; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg label { flex: 1; min-width: 72px; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span {
+    display: block; text-align: center; padding: 10px 6px; border-radius: 8px;
+    border: 1px solid var(--line); background: #fff; font-size: 15px; cursor: pointer;
+  }
+  .seg input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row input[type=text] { flex: 1; min-width: 0; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .btn {
+    display: inline-block; text-align: center; padding: 12px 16px; border-radius: 10px;
+    border: 1px solid var(--accent); background: #fff; color: var(--accent);
+    font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); font-size: 18px; padding: 14px; }
+  .btn.small { padding: 8px 10px; font-size: 14px; }
+  .btn.ghost { border-color: var(--line); color: var(--muted); }
+  #out { width: 100%; border-radius: 12px; display: none; }
+  #outTip { display: none; color: var(--muted); font-size: 14px; text-align: center; margin: 0; }
+  [hidden] { display: none !important; }
+  body.dropping .preview canvas { outline: 4px dashed var(--accent); outline-offset: 4px; }
+  /* 截圖測試用：只留畫布 */
+  body.shot header, body.shot .form, body.shot .hint { display: none; }
+  body.shot main { display: block; padding: 0; max-width: none; }
+  body.shot .preview canvas { width: 1080px; border-radius: 0; box-shadow: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>公告圖產生器</h1>
+  <p>手倒立專項教室｜上傳照片、填資訊，存圖就能發 IG</p>
+</header>
+<main>
+  <section class="preview">
+    <canvas id="cv" width="1080" height="1350"></canvas>
+    <p class="hint">在圖上拖動可以移動照片｜電腦上可以直接把照片拖進這頁</p>
+  </section>
+
+  <section class="form">
+    <div class="card">
+      <h2>1．照片</h2>
+      <label class="btn">選照片<input type="file" accept="image/*" id="photo" hidden></label>
+      <label class="check"><input type="checkbox" id="free">照片可以縮小、移到邊界外 <small style="color:var(--muted)">（空出來的地方自動補）</small></label>
+      <div class="seg" id="fillSeg" hidden>
+        <label><input type="radio" name="fill" value="blur" checked><span>延伸照片邊緣</span></label>
+        <label><input type="radio" name="fill" value="color"><span>漸層到單色</span></label>
+      </div>
+      <label class="field" id="fillColorField" hidden>補色 <small>選照片時會自動從邊緣取色，也可以自己換</small><input type="color" id="fillColor" value="#3a3a3a" style="width:100%;height:44px;border:1px solid var(--line);border-radius:8px;background:#fff"></label>
+      <label class="field">放大縮小<input type="range" id="zoom" min="1" max="3" step="0.01" value="1"></label>
+      <label class="field">側邊漸層 <small>字排在左或右時，讓那一側變暗、字更清楚</small><input type="range" id="side" min="0" max="0.8" step="0.01" value="0.35"></label>
+      <label class="field">畫面變暗 <small>字看不清楚就往右拉</small><input type="range" id="shade" min="0" max="0.7" step="0.01" value="0.25"></label>
+    </div>
+
+    <div class="card">
+      <h2>2．樣式</h2>
+      <div class="seg">
+        <label><input type="radio" name="page" value="cover" checked><span>封面</span></label>
+        <label><input type="radio" name="page" value="inner"><span>課程特色內頁</span></label>
+      </div>
+      <div class="seg" id="layoutSeg">
+        <label><input type="radio" name="layout" value="center" checked><span>置中</span></label>
+        <label><input type="radio" name="layout" value="left"><span>靠左</span></label>
+        <label><input type="radio" name="layout" value="right"><span>靠右</span></label>
+        <label><input type="radio" name="layout" value="magazine"><span>雜誌</span></label>
+      </div>
+      <div class="seg">
+        <label><input type="radio" name="font" value="sans" checked><span>粗黑</span></label>
+        <label><input type="radio" name="font" value="serif"><span>宋體</span></label>
+      </div>
+      <div class="seg">
+        <label><input type="radio" name="color" value="white" checked><span>白字</span></label>
+        <label><input type="radio" name="color" value="navy"><span>深藍字</span></label>
+      </div>
+    </div>
+
+    <div class="card" id="coverFields">
+      <h2>3．公告內容</h2>
+      <label class="check"><input type="checkbox" id="showTag" checked>顯示招生標語</label>
+      <div id="tagWrap" style="display:grid;gap:8px">
+        <label class="field">招生標語 <small>例如：3 月課程招生中</small><input type="text" id="tagline" maxlength="14"></label>
+        <div class="seg">
+          <label><input type="radio" name="tagStyle" value="line" checked><span>— 細線 —</span></label>
+          <label><input type="radio" name="tagStyle" value="pill"><span>膠囊</span></label>
+          <label><input type="radio" name="tagStyle" value="box"><span>方塊</span></label>
+        </div>
+      </div>
+      <label class="field">課名 <small>換行＝圖上換行</small><textarea id="title" rows="2" maxlength="20"></textarea></label>
+      <label class="field">副標<input type="text" id="subtitle" maxlength="20"></label>
+      <label class="check"><input type="checkbox" id="showSub" checked>顯示副標</label>
+      <div class="field" style="display:grid;gap:6px">
+        <b style="font-size:14px">時段 <small style="font-weight:400;color:var(--muted)">最多 3 筆</small></b>
+        <div id="slots" style="display:grid;gap:8px"></div>
+        <button type="button" class="btn small ghost" id="addSlot">＋ 新增時段</button>
+      </div>
+      <label class="field">課程資訊 <small>選填，例如：單次 1.5 小時｜$1,000</small><input type="text" id="info" maxlength="24"></label>
+      <label class="field">地點<input type="text" id="place" maxlength="20"></label>
+      <label class="field">地點補充 <small>選填，地址或附近車站</small><input type="text" id="placeNote" maxlength="28"></label>
+      <label class="field" id="featuresField">特色 <small>雜誌版才會顯示，用「、」隔開</small><input type="text" id="features" maxlength="30"></label>
+      <label class="field">IG 帳號<input type="text" id="handle" maxlength="30"></label>
+    </div>
+
+    <div class="card" id="innerFields" hidden>
+      <h2>3．內頁內容</h2>
+      <label class="field">標題<input type="text" id="innerTitle" maxlength="12"></label>
+      <label class="field">說明 <small>一行一句，最多 5 行</small><textarea id="innerBody" rows="4"></textarea></label>
+      <div class="seg">
+        <label><input type="radio" name="pos" value="top" checked><span>字在左上</span></label>
+        <label><input type="radio" name="pos" value="bottom"><span>字在下方</span></label>
+      </div>
+      <label class="check"><input type="checkbox" id="innerHandle">顯示 IG 帳號</label>
+    </div>
+
+    <button type="button" class="btn primary" id="save">存圖</button>
+    <p id="outTip">如果沒有跳出儲存選項：長按下面的圖 →「加入照片」</p>
+    <img id="out" alt="產生的公告圖">
+    <button type="button" class="btn small ghost" id="reset">清除我填的，回到預設</button>
+  </section>
+</main>
+
+<script>
+(() => {
+  const W = 1080, H = 1350, M = 100;
+  const NAVY = '#1D4566';
+  const INFO = 40; // 時間、地點、價格等資訊字的統一字級
+  const NOTE = 0.8; // 地點補充（地址）＝資訊字的八成大
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+
+  const DEFAULTS = {
+    tagline: '台南限定・單次特別班',
+    title: '手倒立\n專項教室',
+    subtitle: '從基礎到進階的身體掌控',
+    showSub: true,
+    slots: [{ day: '2027/1/9（六）', time: '13:00 – 14:30' }],
+    info: '單次 1.5 小時｜$1,000',
+    place: '目門多功能運動空間',
+    placeNote: '台南市仁德區大發路177巷11號',
+    features: '新手友善、安全優先、適性指導',
+    handle: '@INSPIRED_TW',
+    innerTitle: '小組互助訓練',
+    innerBody: '課程中會依能力分組互助訓練\n可以從觀摩其他同學的動作中\n學習如何調整自己',
+    innerHandle: false,
+    showTag: true, tagStyle: 'line',
+    free: false, fill: 'blur', fillColor: '#3a3a3a',
+    page: 'cover', layout: 'center', font: 'sans', color: 'white', pos: 'top',
+  };
+  const STORE = 'coach-post-tool-v1';
+
+  // ---------- 表單讀寫 ----------
+  const textIds = ['tagline', 'title', 'subtitle', 'info', 'place', 'placeNote', 'features', 'handle', 'innerTitle', 'innerBody', 'fillColor'];
+  const checkIds = ['showSub', 'innerHandle', 'showTag', 'free'];
+  const radios = ['page', 'layout', 'font', 'color', 'pos', 'tagStyle', 'fill'];
+
+  function slotRow(slot) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = '<input type="text" class="day" placeholder="日期／星期" maxlength="14">' +
+      '<input type="text" class="time" placeholder="時間" maxlength="16">' +
+      '<button type="button" class="btn small ghost del" aria-label="刪除這個時段">刪</button>';
+    row.querySelector('.day').value = slot.day || '';
+    row.querySelector('.time').value = slot.time || '';
+    row.querySelector('.del').onclick = () => { row.remove(); updateSlotBtn(); changed(); };
+    $('slots').appendChild(row);
+    updateSlotBtn();
+  }
+  function updateSlotBtn() { $('addSlot').hidden = $('slots').children.length >= 3; }
+
+  function fill(d) {
+    textIds.forEach((id) => { $(id).value = d[id] ?? ''; });
+    checkIds.forEach((id) => { $(id).checked = !!d[id]; });
+    radios.forEach((n) => {
+      const el = document.querySelector(`input[name=${n}][value="${d[n]}"]`);
+      if (el) el.checked = true;
+    });
+    $('slots').innerHTML = '';
+    (d.slots && d.slots.length ? d.slots : [{}]).forEach(slotRow);
+  }
+
+  function read() {
+    const s = {};
+    textIds.forEach((id) => { s[id] = $(id).value; });
+    checkIds.forEach((id) => { s[id] = $(id).checked; });
+    radios.forEach((n) => { s[n] = document.querySelector(`input[name=${n}]:checked`).value; });
+    s.slots = [...$('slots').children].map((r) => ({
+      day: r.querySelector('.day').value.trim(),
+      time: r.querySelector('.time').value.trim(),
+    })).filter((x) => x.day || x.time);
+    return s;
+  }
+
+  function persist(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
+  function restore() {
+    try { const v = localStorage.getItem(STORE); return v ? { ...DEFAULTS, ...JSON.parse(v) } : null; } catch (e) { return null; }
+  }
+
+  // ---------- 照片 ----------
+  let img = null, zoom = 1, ox = 0, oy = 0;
+  function loadImage(src) {
+    const im = new Image();
+    im.onload = () => {
+      img = im; zoom = 1; ox = 0; oy = 0; $('zoom').value = 1;
+      const auto = edgeColor(im);
+      if (auto) { $('fillColor').value = auto; }
+      // 測試用：?fy=0（照片頂端）～1（照片底端）決定直向要露出哪一段
+      const qp = new URLSearchParams(location.search);
+      if (qp.get('zoom')) { zoom = +qp.get('zoom'); $('zoom').value = zoom; }
+      if (qp.get('ox')) ox = +qp.get('ox');
+      const fy = qp.get('fy');
+      if (fy !== null) {
+        const dh = im.naturalHeight * Math.max(W / im.naturalWidth, H / im.naturalHeight);
+        oy = (1 - 2 * +fy) * (dh - H) / 2;
+      }
+      render();
+    };
+    im.src = src;
+  }
+  $('photo').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) loadImage(URL.createObjectURL(f));
+  });
+  $('zoom').addEventListener('input', (e) => { zoom = +e.target.value; render(); });
+
+  // 電腦上可以直接把照片拖進頁面
+  window.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dropping'); });
+  window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+  window.addEventListener('drop', (e) => {
+    e.preventDefault();
+    document.body.classList.remove('dropping');
+    const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith('image/'));
+    if (f) loadImage(URL.createObjectURL(f));
+  });
+
+  let drag = null;
+  cv.addEventListener('pointerdown', (e) => {
+    if (!img) return;
+    drag = { x: e.clientX, y: e.clientY };
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const k = W / cv.clientWidth;
+    ox += (e.clientX - drag.x) * k;
+    oy += (e.clientY - drag.y) * k;
+    drag = { x: e.clientX, y: e.clientY };
+    render();
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => cv.addEventListener(ev, () => { drag = null; }));
+
+  // ---------- 繪圖小工具 ----------
+  const FAM = { sans: '"Noto Sans TC", sans-serif', serif: '"Noto Serif TC", serif' };
+  const BODY = FAM.sans;
+  let ink = '#fff', isWhite = true;
+
+  function setFont(size, weight, fam) { ctx.font = `${weight} ${size}px ${fam}`; }
+  function spacing(px) { if ('letterSpacing' in ctx) ctx.letterSpacing = px + 'px'; }
+
+  // 字太長就縮小，回傳最後的字級
+  function fit(lines, size, weight, fam, maxW, sp = 0) {
+    let s = size;
+    while (s > 20) {
+      setFont(s, weight, fam); spacing(sp * s);
+      if (lines.every((l) => ctx.measureText(l).width <= maxW)) break;
+      s -= 2;
+    }
+    return s;
+  }
+
+  function text(str, x, y, { size, weight = 400, fam = BODY, align = 'left', sp = 0, color } = {}) {
+    if (!str) return;
+    setFont(size, weight, fam); spacing(sp);
+    ctx.textAlign = align; ctx.textBaseline = 'middle';
+    ctx.fillStyle = color || ink;
+    if (isWhite && !color) {
+      ctx.shadowColor = 'rgba(0,0,0,.38)'; ctx.shadowBlur = size * 0.18; ctx.shadowOffsetY = 2;
+    } else {
+      ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    }
+    ctx.fillText(str, x, y);
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  }
+
+  function hline(x1, x2, y, alpha = 0.8) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.restore();
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(x, y, w, h, r); return; }
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  // 招生標語：細線／膠囊／方塊，align 是整組標語對齊 x 的方式
+  function drawTag(s, x, y, align) {
+    const t = s.tagline, size = 40, sp = 5;
+    setFont(size, 700, BODY); spacing(sp);
+    const w = ctx.measureText(t).width;
+    if (s.tagStyle === 'line') {
+      const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      text(t, x, y, { size, weight: 700, align, sp });
+      // 參考舊圖 15「- 六月新開班 -」：兩側短短的一小橫，貼近文字
+      if (align !== 'right') hline(left + w + 22, left + w + 44, y + 4, 0.9);
+      if (align !== 'left') hline(left - 44, left - 22, y + 4, 0.9);
+      return;
+    }
+    const pill = s.tagStyle === 'pill';
+    const px = pill ? 30 : 18, h = pill ? 72 : 66, bw = w + 2 * px;
+    const bx = align === 'center' ? x - bw / 2 : align === 'right' ? x - bw : x;
+    ctx.fillStyle = pill ? (isWhite ? '#D9B08C' : NAVY) : (isWhite ? 'rgba(255,255,255,.92)' : NAVY);
+    roundRect(bx, y - h / 2, bw, h, pill ? h / 2 : 0); ctx.fill();
+    const color = pill || !isWhite ? '#FFFFFF' : '#2A2A2A';
+    text(t, bx + px, y + 1, { size, weight: 700, sp, color });
+  }
+
+  function titleSpec(s) {
+    return s.font === 'serif' ? { weight: 700, fam: FAM.serif } : { weight: 900, fam: FAM.sans };
+  }
+
+  // ---------- 照片補邊 ----------
+  // 照片邊緣的平均色（右、左、上、下四邊一起平均），給「漸層到單色」用
+  function edgeColor(im) {
+    try {
+      const c = document.createElement('canvas'); c.width = 24; c.height = 30;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0, 24, 30);
+      const d = g.getImageData(0, 0, 24, 30).data;
+      let r = 0, gg = 0, b = 0, n = 0;
+      for (let y = 0; y < 30; y++) for (let x = 0; x < 24; x++) {
+        if (x > 1 && x < 22 && y > 1 && y < 28) continue;
+        const i = (y * 24 + x) * 4; r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++;
+      }
+      const hex = (v) => Math.round(v / n * 0.8).toString(16).padStart(2, '0');
+      return '#' + hex(r) + hex(gg) + hex(b);
+    } catch (e) { return null; }
+  }
+
+  function layer() { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }
+
+  // 把照片最外圈拉長補滿空白，再糊掉，看起來像照片自然延伸
+  function extendedBackground(x, y, dw, dh) {
+    const bg = layer(), g = bg.getContext('2d');
+    g.drawImage(img, x, y, dw, dh);
+    const x0 = Math.max(0, x), x1 = Math.min(W, x + dw), y0 = Math.max(0, y), y1 = Math.min(H, y + dh);
+    if (y0 > 0) g.drawImage(bg, x0, y0, x1 - x0, 2, x0, 0, x1 - x0, y0);
+    if (y1 < H) g.drawImage(bg, x0, y1 - 2, x1 - x0, 2, x0, y1, x1 - x0, H - y1);
+    if (x0 > 0) g.drawImage(bg, x0, 0, 2, H, 0, 0, x0, H);
+    if (x1 < W) g.drawImage(bg, x1 - 2, 0, 2, H, x1, 0, W - x1, H);
+    // 縮小再放大＝模糊（各家手機瀏覽器都支援）
+    // 一路縮到很小再一路放大，延伸出來的條紋才會糊成一片
+    let src = bg;
+    for (const [w, h] of [[270, 338], [68, 85], [17, 21], [68, 85], [270, 338]]) {
+      const t = document.createElement('canvas'); t.width = w; t.height = h;
+      const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high';
+      tg.drawImage(src, 0, 0, w, h); src = t;
+    }
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, W, H);
+  }
+
+  // 照片在畫面內的邊緣做柔邊，跟補出來的背景接起來
+  function featheredImage(x, y, dw, dh) {
+    const c = layer(), g = c.getContext('2d'), F = 200;
+    g.drawImage(img, x, y, dw, dh);
+    g.globalCompositeOperation = 'destination-in';
+    const mask = (x1, y1, x2, y2) => {
+      const gr = g.createLinearGradient(x1, y1, x2, y2);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    };
+    if (x > 0) mask(x, 0, x + F, 0);
+    if (x + dw < W) mask(x + dw, 0, x + dw - F, 0);
+    if (y > 0) mask(0, y, 0, y + F);
+    if (y + dh < H) mask(0, y + dh, 0, y + dh - F);
+    ctx.drawImage(c, 0, 0);
+  }
+
+  // ---------- 背景 ----------
+  function drawBackground(s) {
+    if (img) {
+      const base = Math.max(W / img.naturalWidth, H / img.naturalHeight) * zoom;
+      const dw = img.naturalWidth * base, dh = img.naturalHeight * base;
+      if (s.free) {
+        // 可以移出邊界，但至少留四成照片在畫面裡
+        const lx = Math.abs(dw - W) / 2 + Math.min(dw, W) * 0.6, ly = Math.abs(dh - H) / 2 + Math.min(dh, H) * 0.6;
+        ox = Math.max(-lx, Math.min(lx, ox)); oy = Math.max(-ly, Math.min(ly, oy));
+      } else {
+        const mx = (dw - W) / 2, my = (dh - H) / 2;
+        ox = Math.max(-mx, Math.min(mx, ox)); oy = Math.max(-my, Math.min(my, oy));
+      }
+      const x = (W - dw) / 2 + ox, y = (H - dh) / 2 + oy;
+      const covers = x <= 0.5 && y <= 0.5 && x + dw >= W - 0.5 && y + dh >= H - 0.5;
+      if (covers) {
+        ctx.drawImage(img, x, y, dw, dh);
+      } else {
+        if (s.fill === 'color') { ctx.fillStyle = s.fillColor; ctx.fillRect(0, 0, W, H); }
+        else extendedBackground(x, y, dw, dh);
+        featheredImage(x, y, dw, dh);
+      }
+    } else {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#8fa3b0'); g.addColorStop(1, '#5d6b63');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      text('請先選照片', W / 2, H / 2, { size: 48, weight: 700, align: 'center', color: 'rgba(255,255,255,.7)' });
+    }
+    const shade = +$('shade').value;
+    const c = isWhite ? '0,0,0' : '255,255,255';
+    ctx.fillStyle = `rgba(${c},${shade * 0.5})`;
+    ctx.fillRect(0, 0, W, H);
+    const top = ctx.createLinearGradient(0, 0, 0, H * 0.45);
+    top.addColorStop(0, `rgba(${c},${shade})`); top.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = top; ctx.fillRect(0, 0, W, H * 0.45);
+    const bot = ctx.createLinearGradient(0, H * 0.55, 0, H);
+    bot.addColorStop(0, `rgba(${c},0)`); bot.addColorStop(1, `rgba(${c},${shade})`);
+    ctx.fillStyle = bot; ctx.fillRect(0, H * 0.55, W, H * 0.45);
+
+    // 側邊漸層：字在右（靠右、雜誌）就右側變暗；字在左（靠左）就左側變暗
+    const side = +$('side').value;
+    const onRight = s.page === 'cover' && (s.layout === 'right' || s.layout === 'magazine');
+    const onLeft = s.page === 'cover' && s.layout === 'left';
+    if (side > 0 && (onRight || onLeft)) {
+      const gr = onRight ? ctx.createLinearGradient(W * 0.3, 0, W, 0) : ctx.createLinearGradient(W * 0.7, 0, 0, 0);
+      gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(1, `rgba(${c},${side})`);
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // ---------- 版型 ----------
+  const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean);
+
+  function layoutCenter(s) {
+    const cx = W / 2, T = titleSpec(s);
+    let y = 150;
+    if (s.showTag && s.tagline) { drawTag(s, cx, y, 'center'); y += 80; }
+    const tl = lines(s.title);
+    const size = fit(tl, tl.length > 1 ? 156 : 140, T.weight, T.fam, W - 2 * M, 0.06);
+    y += size * 0.55;
+    tl.forEach((l) => { text(l, cx, y, { size, ...T, align: 'center', sp: size * 0.06 }); y += size * 1.16; });
+    if (s.showSub && s.subtitle) {
+      y += 4;
+      const ss = fit([s.subtitle], 46, 700, BODY, W - 2 * M, 0.08);
+      text(s.subtitle, cx, y, { size: ss, weight: 700, align: 'center', sp: ss * 0.08 });
+    }
+
+    // 底部資訊由下往上排
+    // 資訊區統一一種字級、一種粗細
+    const rows = [];
+    s.slots.forEach((t) => rows.push([t.day, t.time].filter(Boolean).join('  ')));
+    if (s.info) rows.push(s.info);
+    if (s.place) rows.push(s.place);
+    const isz = fit(rows, INFO, 400, BODY, W - 2 * M, 0.06);
+    let by = H - (s.handle ? 150 : 110);
+    if (s.placeNote) {
+      const nz = fit([s.placeNote], isz * NOTE, 400, BODY, W - 2 * M, 0.06);
+      text(s.placeNote, cx, by, { size: nz, align: 'center', sp: nz * 0.06 });
+      by -= isz * 1.4;
+    }
+    for (let i = rows.length - 1; i >= 0; i--) {
+      text(rows[i], cx, by, { size: isz, align: 'center', sp: isz * 0.06 });
+      by -= isz * 1.55;
+    }
+    if (s.handle) text(s.handle, cx, H - 70, { size: 30, weight: 400, align: 'center', sp: 2 });
+  }
+
+  // 靠左／靠右共用：side = 'left' | 'right'
+  function layoutSide(s, side) {
+    const T = titleSpec(s), maxW = 640;
+    const X = side === 'left' ? M : W - M, align = side;
+    const lineTo = side === 'left' ? X + 330 : X - 330;
+    let y = 120;
+    if (s.showTag && s.tagline) { drawTag(s, X, y, align); y += 80; }
+    const tl = lines(s.title);
+    const size = fit(tl, 160, T.weight, T.fam, maxW, 0.04);
+    y += size * 0.6;
+    tl.forEach((l) => { text(l, X, y, { size, ...T, align, sp: size * 0.04 }); y += size * 1.12; });
+    y += 50;
+    const all = [...s.slots.flatMap((t) => [t.day, t.time]), s.info, s.place].filter(Boolean);
+    const z = fit(all, INFO, 400, BODY, maxW, 0.06);
+    // 間距參考舊圖 19：每行之間鬆一點，分隔線上下各留一段空
+    const step = z * 2, o = { size: z, align, sp: z * 0.06 };
+    s.slots.forEach((t) => {
+      if (t.day) { text(t.day, X, y, o); y += step; }
+      if (t.time) { text(t.time, X, y, o); y += z * 1.6; }
+      hline(Math.min(X, lineTo), Math.max(X, lineTo), y, 0.6); y += z * 2;
+    });
+    if (s.info) {
+      text(s.info, X, y, o); y += z * 1.6;
+      if (s.place || s.placeNote) { hline(Math.min(X, lineTo), Math.max(X, lineTo), y, 0.6); y += z * 2; }
+    }
+    if (s.place) { text(s.place, X, y, o); y += step * 0.85; }
+    if (s.placeNote) {
+      const nz = fit([s.placeNote], z * NOTE, 400, BODY, maxW, 0.06);
+      text(s.placeNote, X, y, { size: nz, align, sp: nz * 0.06 });
+    }
+    if (s.handle) text(s.handle, X, H - 90, { size: 32, align, sp: 2 });
+  }
+
+  function layoutMagazine(s) {
+    const T = titleSpec(s), R = W - M;
+    const first = s.slots[0] || {};
+    let ty = 120;
+    s.slots.forEach((t) => {
+      text(t.day, M, ty, { size: 40, sp: 3 });
+      text(t.time, R, ty, { size: 40, align: 'right', sp: 3 });
+      ty += 58;
+    });
+    const tl = lines(s.title);
+    const size = fit(tl, 160, T.weight, T.fam, 700, 0.03);
+    let y = 520 - (tl.length - 1) * size * 0.5;
+    if (s.showTag && s.tagline) drawTag(s, R, y - size * 0.5 - 60, 'right');
+    tl.forEach((l) => { text(l, R, y, { size, ...T, align: 'right', sp: size * 0.03 }); y += size * 1.1; });
+    y -= size * 0.2;
+    if (s.showSub && s.subtitle) {
+      const z = fit([s.subtitle], 44, 700, BODY, 760, 0.04);
+      text(s.subtitle, R, y, { size: z, weight: 700, align: 'right', sp: z * 0.04 }); y += 80;
+    }
+    const feats = s.features.split(/[、,，]/).map((x) => x.trim()).filter(Boolean).slice(0, 3);
+    feats.forEach((f) => { text('✓ ' + f, R, y, { size: 38, weight: 700, align: 'right', sp: 3 }); y += 54; });
+    if (s.info) { y += 14; const z = fit([s.info], INFO - 2, 400, BODY, 700, 0.06); text(s.info, R, y, { size: z, align: 'right', sp: z * 0.06 }); }
+
+    let by = H - 95;
+    const bottom = [s.place].filter(Boolean);
+    if (s.place || s.placeNote) bottom.push('課程地點：');
+    const bz = fit(bottom, INFO - 2, 400, BODY, 560, 0.06);
+    if (s.placeNote) {
+      const nz = fit([s.placeNote], bz * NOTE, 400, BODY, 560, 0.06);
+      text(s.placeNote, M, by, { size: nz, sp: nz * 0.06 }); by -= bz * 1.4;
+    }
+    bottom.forEach((t) => { text(t, M, by, { size: bz, sp: bz * 0.06 }); by -= bz * 1.55; });
+    if (s.handle) text(s.handle, R, H - 95, { size: 32, align: 'right', sp: 2 });
+  }
+
+  function layoutInner(s) {
+    const T = titleSpec(s);
+    const body = lines(s.innerBody).slice(0, 5);
+    if (s.pos === 'top') {
+      let y = 190;
+      if (s.innerTitle) {
+        const z = fit([s.innerTitle], 84, T.weight, T.fam, W - 2 * M);
+        text(s.innerTitle, M, y, { size: z, ...T }); y += 110;
+      }
+      const z = fit(body, 46, 400, BODY, W - 2 * M, 0.1);
+      body.forEach((l) => { text(l, M, y, { size: z, sp: z * 0.1 }); y += z * 1.8; });
+      if (s.innerHandle && s.handle) text(s.handle, M, H - 90, { size: 30, sp: 2 });
+    } else {
+      const cx = W / 2;
+      let y = H - (s.innerHandle && s.handle ? 170 : 110);
+      const z = fit(body, 46, 400, BODY, W - 2 * M, 0.06);
+      for (let i = body.length - 1; i >= 0; i--) { text(body[i], cx, y, { size: z, align: 'center', sp: z * 0.06 }); y -= z * 1.7; }
+      if (s.innerTitle) {
+        const tz = fit([s.innerTitle], 72, T.weight, T.fam, W - 2 * M);
+        text(s.innerTitle, cx, y - 20, { size: tz, ...T, align: 'center' });
+      }
+      if (s.innerHandle && s.handle) text(s.handle, cx, H - 80, { size: 30, align: 'center', sp: 2 });
+    }
+  }
+
+  function draw(s) {
+    isWhite = s.color === 'white';
+    ink = isWhite ? '#FFFFFF' : NAVY;
+    ctx.clearRect(0, 0, W, H);
+    drawBackground(s);
+    if (s.page === 'inner') layoutInner(s);
+    else if (s.layout === 'left') layoutSide(s, 'left');
+    else if (s.layout === 'right') layoutSide(s, 'right');
+    else if (s.layout === 'magazine') layoutMagazine(s);
+    else layoutCenter(s);
+  }
+
+  // ---------- 字型載入後重畫 ----------
+  function allText(s) {
+    return [s.tagline, s.title, s.subtitle, s.info, s.place, s.placeNote, s.features, s.handle,
+      s.innerTitle, s.innerBody, '課程地點：請先選照片✓', ...s.slots.flatMap((t) => [t.day, t.time])].join('');
+  }
+  async function ensureFonts(s) {
+    if (!document.fonts || !document.fonts.load) return;
+    const t = allText(s);
+    const specs = ['400 40px "Noto Sans TC"', '700 40px "Noto Sans TC"', '900 40px "Noto Sans TC"', '700 40px "Noto Serif TC"'];
+    try { await Promise.all(specs.map((f) => document.fonts.load(f, t))); } catch (e) {}
+  }
+
+  let token = 0;
+  async function render() {
+    const s = read();
+    const my = ++token;
+    draw(s);
+    await ensureFonts(s);
+    if (my === token) draw(s);
+  }
+
+  function changed() {
+    const s = read();
+    $('coverFields').hidden = s.page !== 'cover';
+    $('layoutSeg').hidden = s.page !== 'cover';
+    $('innerFields').hidden = s.page !== 'inner';
+    $('featuresField').hidden = s.layout !== 'magazine';
+    $('tagWrap').hidden = !s.showTag;
+    $('fillSeg').hidden = !s.free;
+    $('fillColorField').hidden = !(s.free && s.fill === 'color');
+    $('zoom').min = s.free ? 0.5 : 1;
+    if (!s.free && zoom < 1) { zoom = 1; $('zoom').value = 1; }
+    persist(s);
+    render();
+  }
+
+  // ---------- 存圖 ----------
+  $('save').addEventListener('click', async () => {
+    const s = read();
+    await ensureFonts(s);
+    draw(s);
+    const name = `公告-${new Date().toISOString().slice(0, 10)}-${Date.now() % 10000}.jpg`;
+    cv.toBlob(async (blob) => {
+      if (!blob) return;
+      const file = new File([blob], name, { type: 'image/jpeg' });
+      const url = URL.createObjectURL(blob);
+      $('out').src = url;
+      const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+      if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+      }
+      if (touch) { $('out').style.display = 'block'; $('outTip').style.display = 'block'; }
+      const a = document.createElement('a');
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    }, 'image/jpeg', 0.92);
+  });
+
+  $('reset').addEventListener('click', () => {
+    try { localStorage.removeItem(STORE); } catch (e) {}
+    fill(DEFAULTS); changed();
+  });
+  $('addSlot').addEventListener('click', () => { slotRow({}); changed(); });
+  document.querySelector('.form').addEventListener('input', (e) => { if (e.target.id !== 'zoom' && e.target.id !== 'photo') changed(); });
+  document.querySelector('.form').addEventListener('change', (e) => { if (e.target.type === 'radio' || e.target.type === 'checkbox') changed(); });
+
+  // ---------- 啟動 ----------
+  const params = new URLSearchParams(location.search);
+  const start = { ...((params.has('shot') ? null : restore()) || DEFAULTS) };
+  radios.forEach((n) => { if (params.get(n)) start[n] = params.get(n); });
+  checkIds.forEach((n) => { if (params.has(n)) start[n] = params.get(n) === '1'; });
+  if (params.has('shot')) document.body.classList.add('shot');
+  fill(start);
+  changed();
+  if (params.get('photo')) loadImage(params.get('photo'));
+})();
+</script>
+</body>
+</html>
