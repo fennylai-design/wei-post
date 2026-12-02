@@ -76,6 +76,33 @@
   #out { width: 100%; border-radius: 12px; display: none; }
   #outTip { display: none; color: var(--muted); font-size: 14px; text-align: center; margin: 0; }
   [hidden] { display: none !important; }
+  #closePreview { display: none; }
+  /* 手機：預覽變成右下角小縮圖，點一下放大 */
+  @media (max-width: 819px) {
+    main { padding-bottom: 62vw; }
+    .preview {
+      position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+      width: 34vw; max-width: 200px; z-index: 20;
+    }
+    .preview .hint { display: none; }
+    .hint .desk { display: none; }
+    .preview canvas {
+      touch-action: manipulation; cursor: zoom-in; border-radius: 8px;
+      border: 2px solid #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35);
+    }
+    body.expanded { overflow: hidden; }
+    body.expanded .preview {
+      inset: 0; width: auto; max-width: none; background: rgba(20,20,20,.94);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    }
+    body.expanded .preview canvas {
+      width: auto; max-width: 100%; max-height: 72vh; touch-action: none; cursor: grab;
+      border: 0; border-radius: 6px;
+    }
+    body.expanded .preview .hint { display: block; color: #ddd; margin: 0; }
+    body.expanded #closePreview { display: block; width: 100%; max-width: 320px; }
+  }
   body.dropping .preview canvas { outline: 4px dashed var(--accent); outline-offset: 4px; }
   /* 截圖測試用：只留畫布 */
   body.shot header, body.shot .form, body.shot .hint { display: none; }
@@ -91,7 +118,8 @@
 <main>
   <section class="preview">
     <canvas id="cv" width="1080" height="1350"></canvas>
-    <p class="hint">在圖上拖動可以移動照片｜電腦上可以直接把照片拖進這頁</p>
+    <p class="hint">在圖上拖動可以移動照片<span class="desk">｜電腦上可以直接把照片拖進這頁</span></p>
+    <button type="button" class="btn primary" id="closePreview">完成，回去編輯</button>
   </section>
 
   <section class="form">
@@ -288,9 +316,18 @@
     if (f) loadImage(URL.createObjectURL(f));
   });
 
+  // 手機：縮圖點一下放大；放大後才能拖照片
+  const isPhone = () => window.matchMedia('(max-width: 819px)').matches;
+  const expanded = () => document.body.classList.contains('expanded');
+  if (new URLSearchParams(location.search).has('expanded')) document.body.classList.add('expanded');
+  $('closePreview').addEventListener('click', () => document.body.classList.remove('expanded'));
+  cv.addEventListener('click', () => {
+    if (isPhone() && !expanded()) document.body.classList.add('expanded');
+  });
+
   let drag = null;
   cv.addEventListener('pointerdown', (e) => {
-    if (!img) return;
+    if (!img || (isPhone() && !expanded())) return;
     drag = { x: e.clientX, y: e.clientY };
     cv.setPointerCapture(e.pointerId);
   });
